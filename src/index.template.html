@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b343b">
+<title>海之终站 · THE OCEAN TERMINUS</title>
+<style>
+  :root{
+    --paper:#f7f1e4;
+    --paper-dim:rgba(247,241,228,.66);
+    --paper-faint:rgba(247,241,228,.38);
+    --gold:#d8bd86;
+    --gold-hi:#f6e5bd;
+    --teal:#0b353b;
+    --teal-deep:#062328;
+    --line:rgba(247,241,228,.22);
+    --line-strong:rgba(247,241,228,.42);
+    --glass:rgba(5,32,36,.28);
+    --glass-hi:rgba(11,48,53,.42);
+    --shadow:0 18px 50px rgba(1,19,22,.28);
+    --serif:"Yu Mincho","YuMincho","Hiragino Mincho ProN","Noto Serif CJK SC","Songti SC","STSong","Times New Roman",serif;
+    --sans:"Segoe UI","Helvetica Neue","Hiragino Sans","Noto Sans CJK SC","Microsoft YaHei",sans-serif;
+    --ease:cubic-bezier(.19,1,.22,1);
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html,body{width:100%;height:100%;overflow:hidden;background:#8fc8dc;}
+  body{
+    font-family:var(--sans);
+    color:var(--paper);
+    -webkit-font-smoothing:antialiased;
+    user-select:none;
+    -webkit-user-select:none;
+    overscroll-behavior:none;
+  }
+  #scene{
+    position:fixed;inset:0;width:100%;height:100%;display:block;
+    outline:none;touch-action:none;cursor:grab;
+  }
+  #scene.dragging{cursor:grabbing;}
+  #scene.hover-ui{cursor:default;}
+  .screen-shade{
+    position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:
+      linear-gradient(180deg,rgba(2,18,22,.32) 0%,rgba(2,18,22,0) 22%,rgba(2,18,22,0) 67%,rgba(2,18,22,.42) 100%),
+      radial-gradient(130% 100% at 50% 48%,transparent 52%,rgba(1,15,18,.18) 100%);
+    transition:opacity 1.2s var(--ease);
+  }
+  .ui-layer{position:fixed;z-index:8;}
+
+  /* ── identity ─────────────────────────────────────── */
+  .brand{
+    top:clamp(22px,4.2vh,52px);left:clamp(22px,4vw,64px);
+    display:flex;gap:17px;align-items:flex-start;
+    opacity:0;transform:translateY(12px);
+    animation:arrive 1.5s .35s var(--ease) forwards;
+    transition:opacity .6s var(--ease),transform .8s var(--ease);
+  }
+  .brand-rule{
+    width:1px;height:82px;margin-top:4px;position:relative;
+    background:linear-gradient(180deg,transparent,var(--gold) 18%,var(--gold) 72%,transparent);
+    opacity:.9;
+  }
+  .brand-rule::before{
+    content:"";position:absolute;left:-2.5px;top:0;width:6px;height:6px;
+    border:1px solid var(--gold);transform:rotate(45deg);background:rgba(7,38,43,.35);
+  }
+  .eyebrow{
+    font-family:var(--sans);font-size:9px;font-weight:500;letter-spacing:.32em;
+    color:var(--gold-hi);text-transform:uppercase;opacity:.9;margin:2px 0 8px;
+    white-space:nowrap;
+  }
+  .brand h1{
+    font-family:var(--serif);font-size:clamp(29px,3.5vw,50px);font-weight:500;
+    letter-spacing:.12em;line-height:1.02;text-shadow:0 2px 30px rgba(0,25,30,.3);
+    white-space:nowrap;
+  }
+  .brand-en{
+    font-family:var(--sans);font-size:clamp(7px,1.05vw,10px);font-weight:400;
+    letter-spacing:.36em;color:var(--paper-dim);margin-top:10px;white-space:nowrap;
+  }
+  .brand-sub{
+    font-family:var(--serif);font-size:11px;letter-spacing:.18em;color:var(--paper-dim);
+    margin-top:6px;
+  }
+
+  /* ── place card ────────────────────────────────────── */
+  .place{
+    top:clamp(22px,4.2vh,52px);right:clamp(22px,4vw,64px);text-align:right;
+    opacity:0;transform:translateY(12px);
+    animation:arrive 1.5s .6s var(--ease) forwards;
+    transition:opacity .6s var(--ease),transform .8s var(--ease);
+  }
+  .place .jp{
+    font-family:var(--serif);font-size:clamp(16px,1.55vw,22px);letter-spacing:.17em;
+    text-shadow:0 2px 24px rgba(0,25,30,.35);
+  }
+  .place .coords{
+    font-family:var(--sans);font-size:8px;letter-spacing:.26em;color:var(--paper-dim);
+    margin-top:8px;text-transform:uppercase;
+  }
+  .place .now{
+    display:inline-flex;align-items:center;gap:8px;margin-top:15px;
+    padding:7px 11px;border:1px solid var(--line);border-radius:99px;
+    background:rgba(6,36,40,.18);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    font-size:9px;letter-spacing:.16em;color:var(--paper-dim);
+  }
+  .live-dot{
+    width:4px;height:4px;border-radius:50%;background:var(--gold-hi);
+    box-shadow:0 0 8px var(--gold-hi);animation:pulse 3.4s ease-in-out infinite;
+  }
+
+  /* ── train status ──────────────────────────────────── */
+  .train-card{
+    left:clamp(22px,4vw,64px);bottom:clamp(104px,15vh,148px);
+    display:flex;align-items:center;gap:13px;
+    padding:10px 15px 10px 12px;border-left:1px solid var(--line-strong);
+    opacity:0;animation:arrive 1.4s 1s var(--ease) forwards;
+    transition:opacity .5s var(--ease);
+    text-shadow:0 1px 12px rgba(0,20,25,.35);
+  }
+  .train-sigil{
+    width:29px;height:29px;border:1px solid var(--line-strong);border-radius:50%;
+    display:grid;place-items:center;position:relative;flex:none;
+  }
+  .train-sigil::before{
+    content:"";width:9px;height:9px;border-radius:50%;border:1px solid var(--gold);
+    transition:background .4s,box-shadow .4s;
+  }
+  .train-card.moving .train-sigil::before{
+    background:var(--gold-hi);box-shadow:0 0 12px rgba(246,229,189,.9);
+  }
+  .train-copy{display:flex;flex-direction:column;gap:3px;}
+  .train-kicker{font-size:7px;letter-spacing:.27em;color:var(--paper-faint);text-transform:uppercase;}
+  .train-state{font-family:var(--serif);font-size:12px;letter-spacing:.13em;color:var(--paper);}
+  .train-clock{
+    margin-left:9px;padding-left:14px;border-left:1px solid var(--line);
+    font-family:var(--serif);font-size:13px;letter-spacing:.08em;color:var(--paper-dim);
+  }
+
+  /* ── control dock ──────────────────────────────────── */
+  .dock-wrap{
+    position:fixed;z-index:8;
+    left:50%;bottom:clamp(22px,4vh,42px);transform:translateX(-50%);
+    display:flex;flex-direction:column;align-items:center;gap:11px;
+    opacity:0;animation:dockArrive 1.5s .8s var(--ease) forwards;
+    transition:opacity .5s var(--ease);
+    max-width:calc(100vw - 36px);
+  }
+  @keyframes dockArrive{
+    from{opacity:0;transform:translate(-50%,14px);}
+    to{opacity:1;transform:translate(-50%,0);}
+  }
+  .control-dock{
+    display:flex;align-items:stretch;gap:0;
+    border:1px solid var(--line);border-radius:13px;
+    background:linear-gradient(135deg,rgba(8,42,47,.58),rgba(7,30,34,.42));
+    backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);
+    box-shadow:var(--shadow),inset 0 1px 0 rgba(255,255,255,.09);
+    padding:7px;white-space:nowrap;
+  }
+  .dock-group{display:flex;align-items:stretch;gap:2px;padding:0 5px;}
+  .dock-label{
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--sans);font-size:6.5px;letter-spacing:.23em;color:var(--paper-faint);
+    writing-mode:vertical-rl;transform:rotate(180deg);padding:4px 5px 4px 1px;
+  }
+  .dock-sep{width:1px;margin:5px 6px;background:var(--line);}
+  button{font:inherit;color:inherit;background:none;border:0;outline:none;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .mode-btn,.env-btn,.util-btn{
+    position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4px;min-width:52px;height:46px;padding:4px 8px;border-radius:8px;
+    transition:background .35s var(--ease),color .35s var(--ease),transform .35s var(--ease);
+  }
+  .mode-btn .glyph{
+    font-family:var(--serif);font-size:16px;line-height:1;color:var(--paper-dim);
+    transition:color .35s,transform .35s;font-weight:400;
+  }
+  .mode-btn .txt,.env-btn .txt,.util-btn .txt{
+    font-family:var(--sans);font-size:7px;letter-spacing:.13em;color:var(--paper-faint);
+    transition:color .35s;
+  }
+  .mode-btn:hover,.env-btn:hover,.util-btn:hover{background:rgba(255,255,255,.065);}
+  .mode-btn:hover .glyph,.mode-btn:hover .txt,.env-btn:hover .txt,.util-btn:hover .txt{color:var(--paper);}
+  .mode-btn.active{background:rgba(226,207,164,.12);}
+  .mode-btn.active .glyph{color:var(--gold-hi);transform:translateY(-1px);}
+  .mode-btn.active .txt{color:var(--paper);}
+  .mode-btn.active::after{
+    content:"";position:absolute;bottom:2px;left:50%;width:12px;height:1px;
+    transform:translateX(-50%);background:var(--gold);opacity:.85;
+  }
+  .env-btn{
+    min-width:44px;height:46px;padding:4px 7px;
+  }
+  .env-btn .glyph{
+    width:13px;height:13px;border-radius:50%;border:1px solid var(--line-strong);
+    background:radial-gradient(circle at 34% 32%,rgba(255,255,255,.9),rgba(255,255,255,0) 34%),var(--swatch,#8ccadc);
+    transition:transform .35s,box-shadow .35s;
+    box-shadow:inset 0 0 0 2px rgba(6,31,35,.12);
+  }
+  .env-btn[data-time="golden"]{--swatch:#e8b482;}
+  .env-btn[data-time="blue"]{--swatch:#6e93bd;}
+  .env-btn[data-time="night"]{--swatch:#172e54;}
+  .env-btn.active .glyph{box-shadow:0 0 0 1px var(--gold),0 0 14px rgba(244,221,174,.45);transform:scale(1.08);}
+  .env-btn.active .txt{color:var(--paper);}
+  .util-btn{min-width:46px;}
+  .util-btn .glyph{font-family:var(--sans);font-size:9px;letter-spacing:.05em;color:var(--paper-dim);line-height:1.2;height:16px;display:flex;align-items:center;}
+  .util-btn.active .glyph{color:var(--gold-hi);}
+  .util-btn.active::after{
+    content:"";position:absolute;bottom:3px;width:9px;height:1px;background:var(--gold);
+  }
+  .dock-hint{
+    font-size:7px;letter-spacing:.2em;color:rgba(247,241,228,.42);
+    text-transform:uppercase;text-shadow:0 1px 8px rgba(0,20,25,.3);
+    transition:opacity 1s var(--ease);
+  }
+
+  /* ── transient toast ───────────────────────────────── */
+  .toast{
+    position:fixed;left:50%;bottom:clamp(92px,13.4vh,132px);z-index:12;
+    transform:translate(-50%,8px);padding:8px 15px;border-radius:99px;
+    border:1px solid var(--line);background:rgba(5,31,35,.42);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    font-family:var(--serif);font-size:10px;letter-spacing:.15em;color:var(--paper-dim);
+    opacity:0;pointer-events:none;transition:opacity .5s var(--ease),transform .5s var(--ease);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  /* ── intro ─────────────────────────────────────────── */
+  #intro{
+    position:fixed;inset:0;z-index:30;display:grid;place-items:center;
+    background:
+      radial-gradient(ellipse at 50% 58%,rgba(6,39,43,.1),rgba(4,25,29,.55)),
+      linear-gradient(180deg,rgba(4,27,31,.55),rgba(4,25,29,.12) 38%,rgba(4,25,29,.7));
+    transition:opacity 1.5s var(--ease),visibility 1.5s;
+  }
+  #intro.ready{opacity:0;visibility:hidden;pointer-events:none;}
+  .intro-inner{text-align:center;position:relative;padding:30px;opacity:0;transform:translateY(16px);animation:introIn 1.7s .2s var(--ease) forwards;}
+  .intro-rule{
+    width:1px;height:52px;margin:0 auto 20px;
+    background:linear-gradient(180deg,transparent,var(--gold),transparent);
+    position:relative;opacity:.8;
+  }
+  .intro-rule::before{
+    content:"";position:absolute;left:50%;top:50%;width:5px;height:5px;border:1px solid var(--gold);
+    transform:translate(-50%,-50%) rotate(45deg);background:rgba(6,38,42,.5);
+  }
+  .intro-eyebrow{font-size:8px;letter-spacing:.42em;color:var(--gold-hi);margin-bottom:17px;text-transform:uppercase;}
+  .intro-inner h2{
+    font-family:var(--serif);font-size:clamp(38px,6.5vw,80px);font-weight:400;letter-spacing:.2em;
+    text-indent:.2em;text-shadow:0 3px 40px rgba(0,0,0,.25);
+  }
+  .intro-jp{font-family:var(--serif);font-size:clamp(10px,1.2vw,14px);letter-spacing:.34em;color:var(--paper-dim);margin-top:16px;text-indent:.34em;}
+  .intro-en{font-family:var(--sans);font-size:8px;letter-spacing:.48em;color:var(--paper-faint);margin-top:12px;text-indent:.48em;}
+  .intro-load{
+    display:flex;align-items:center;justify-content:center;gap:11px;margin-top:48px;
+    font-family:var(--sans);font-size:7.5px;letter-spacing:.22em;color:var(--paper-faint);
+  }
+  .load-line{width:52px;height:1px;background:rgba(247,241,228,.16);overflow:hidden;}
+  .load-line::after{content:"";display:block;width:100%;height:100%;background:var(--gold);transform:translateX(-100%);animation:load 1.8s ease-in-out infinite;}
+  #intro.ready .load-line{opacity:0;}
+  @keyframes load{0%{transform:translateX(-100%)}55%{transform:translateX(0)}100%{transform:translateX(100%)}}
+  @keyframes introIn{to{opacity:1;transform:none}}
+  @keyframes arrive{to{opacity:1;transform:none}}
+  @keyframes pulse{0%,100%{opacity:.55;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+
+  /* ── photo mode ────────────────────────────────────── */
+  .photo-bars{position:fixed;left:0;right:0;z-index:20;height:0;background:#031518;pointer-events:none;transition:height 1s var(--ease);}
+  .photo-bars.top{top:0}.photo-bars.bottom{bottom:0}
+  body.photo .photo-bars{height:6.2vh;}
+  .photo-ui{position:fixed;inset:0;z-index:21;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .8s var(--ease),visibility .8s;}
+  body.photo .photo-ui{opacity:1;visibility:visible;}
+  .photo-corner{position:absolute;width:20px;height:20px;border-color:rgba(247,241,228,.52);border-style:solid;opacity:.7;}
+  .photo-corner.tl{top:calc(6.2vh + 24px);left:28px;border-width:1px 0 0 1px;}
+  .photo-corner.tr{top:calc(6.2vh + 24px);right:28px;border-width:1px 1px 0 0;}
+  .photo-corner.bl{bottom:calc(6.2vh + 24px);left:28px;border-width:0 0 1px 1px;}
+  .photo-corner.br{bottom:calc(6.2vh + 24px);right:28px;border-width:0 1px 1px 0;}
+  .photo-meta{
+    position:absolute;left:50%;bottom:calc(6.2vh + 26px);transform:translateX(-50%);
+    font-family:var(--sans);font-size:7px;letter-spacing:.3em;color:rgba(247,241,228,.5);text-align:center;white-space:nowrap;
+  }
+  .photo-meta b{font-family:var(--serif);font-weight:400;font-size:10px;letter-spacing:.18em;color:rgba(247,241,228,.8);display:block;margin-bottom:7px;}
+  .photo-exit{
+    position:absolute;right:28px;bottom:calc(6.2vh + 28px);
+    font-size:7px;letter-spacing:.18em;color:rgba(247,241,228,.4);
+  }
+  body.photo .brand,body.photo .place,body.photo .train-card,body.photo .dock-wrap,body.photo .screen-shade{opacity:0 !important;pointer-events:none !important;}
+  body.photo #scene{cursor:crosshair;}
+  body.photo .screen-shade{opacity:0;}
+  body.hide-ui .brand,body.hide-ui .place,body.hide-ui .train-card,body.hide-ui .dock-wrap,body.hide-ui .screen-shade,body.hide-ui .toast{opacity:0 !important;pointer-events:none !important;}
+  body.hide-ui #scene{cursor:default;}
+
+  /* ── unsupported ───────────────────────────────────── */
+  #unsupported{position:fixed;inset:0;z-index:60;display:none;place-items:center;background:#082a2e;color:var(--paper);text-align:center;padding:30px;}
+  #unsupported.show{display:grid;}
+  #unsupported h2{font-family:var(--serif);font-size:28px;letter-spacing:.15em;margin-bottom:12px;}
+  #unsupported p{font-size:12px;line-height:1.8;color:var(--paper-dim);}
+
+  /* ── responsive ────────────────────────────────────── */
+  @media (max-width:860px){
+    .brand-rule{height:62px;}
+    .brand-sub{display:none;}
+    .place .coords{display:none;}
+    .train-card{
+      bottom:auto;top:98px;left:18px;padding:6px 0 6px 10px;gap:9px;
+      opacity:0;animation:arrive 1.4s 1s var(--ease) forwards;
+    }
+    .train-sigil{width:23px;height:23px;}
+    .train-kicker{font-size:6px;letter-spacing:.2em;}
+    .train-state{font-size:10.5px;letter-spacing:.1em;}
+    .train-clock{font-size:11px;margin-left:3px;padding-left:10px;}
+    .dock-wrap{bottom:14px;max-width:calc(100vw - 20px);width:calc(100vw - 20px);}
+    .control-dock{
+      width:100%;justify-content:center;justify-content:safe center;overflow-x:auto;
+      scrollbar-width:none;border-radius:12px;padding:6px;-webkit-overflow-scrolling:touch;
+    }
+    .control-dock::-webkit-scrollbar{display:none;}
+    .dock-label{display:none;}
+    .mode-btn{min-width:45px;padding:4px 5px;}
+    .env-btn{min-width:39px;padding:4px 5px;}
+    .util-btn{min-width:42px;}
+    .dock-sep{margin:4px;}
+    .dock-hint{display:none;}
+    .toast{bottom:86px;}
+    .photo-meta{display:none;}
+  }
+  @media (max-width:520px){
+    .brand{top:20px;left:18px;gap:12px;}
+    .brand h1{font-size:27px;}
+    .brand .eyebrow{font-size:7px;letter-spacing:.2em;}
+    .brand-en{font-size:6.5px;letter-spacing:.23em;margin-top:7px;}
+    .place{top:22px;right:18px;}
+    .place .jp{font-size:14px;}
+    .place .now{margin-top:10px;font-size:7px;padding:5px 8px;}
+    .dock-wrap{width:calc(100vw - 12px);bottom:8px;}
+    .control-dock{padding:5px;gap:0;}
+    .mode-btn{min-width:40px;height:44px;}
+    .mode-btn .glyph{font-size:15px;}
+    .mode-btn .txt{font-size:6px;}
+    .env-btn{min-width:34px;height:44px;}
+    .util-btn{min-width:36px;height:44px;}
+    .util-btn .glyph{font-size:8px;}
+    .env-btn .txt{font-size:6px;}
+    .util-btn .txt{font-size:6px;}
+    .photo-bars{display:none;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .brand,.place,.dock-wrap,.train-card,.intro-inner{animation-duration:.01s !important;animation-delay:0s !important;}
+    .live-dot{animation:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="海上列车与海边车站的三维场景" tabindex="0"></canvas>
+<div class="screen-shade"></div>
+
+<header class="brand ui-layer">
+  <div class="brand-rule"></div>
+  <div>
+    <div class="eyebrow">Coastal Railway · 01</div>
+    <h1>海之终站</h1>
+    <div class="brand-en">THE OCEAN TERMINUS</div>
+    <div class="brand-sub">海と空のあわいを、走る。</div>
+  </div>
+</header>
+
+<div class="place ui-layer">
+  <div class="jp">海ノ終点駅</div>
+  <div class="coords">35°41′N · 139°52′E &nbsp;/&nbsp; UMI NO SHŪTEN</div>
+  <div class="now"><span class="live-dot"></span><span id="now-label">晴 · 午后</span></div>
+</div>
+
+<div class="train-card ui-layer" id="train-card">
+  <div class="train-sigil"></div>
+  <div class="train-copy">
+    <span class="train-kicker">SEASIDE LOCAL / 潮風号</span>
+    <span class="train-state" id="train-state">停車中 · 扉閉</span>
+  </div>
+  <div class="train-clock" id="scene-clock">15:24</div>
+</div>
+
+<div class="dock-wrap">
+  <div class="control-dock" id="control-dock">
+    <div class="dock-group">
+      <span class="dock-label">VIEW</span>
+      <button class="mode-btn active" data-camera="hero" title="海岸站景 / 1"><span class="glyph">駅</span><span class="txt">海岸</span></button>
+      <button class="mode-btn" data-camera="platform" title="站台漫步 / 2"><span class="glyph">歩</span><span class="txt">站台</span></button>
+      <button class="mode-btn" data-camera="follow" title="列车追焦 / 3"><span class="glyph">追</span><span class="txt">追焦</span></button>
+      <button class="mode-btn" data-camera="interior" title="车厢观景 / 4"><span class="glyph">窓</span><span class="txt">车窓</span></button>
+      <button class="mode-btn" data-camera="aerial" title="空中鸟瞰 / 5"><span class="glyph">空</span><span class="txt">鸟瞰</span></button>
+    </div>
+    <div class="dock-sep"></div>
+    <div class="dock-group">
+      <span class="dock-label">LIGHT</span>
+      <button class="env-btn active" data-time="afternoon" title="晴朗午后 / Q"><span class="glyph"></span><span class="txt">午后</span></button>
+      <button class="env-btn" data-time="golden" title="浪漫黄昏 / Q"><span class="glyph"></span><span class="txt">黄昏</span></button>
+      <button class="env-btn" data-time="blue" title="蓝调时分 / Q"><span class="glyph"></span><span class="txt">蓝调</span></button>
+      <button class="env-btn" data-time="night" title="繁星夜晚 / Q"><span class="glyph"></span><span class="txt">星夜</span></button>
+      <button class="env-btn" id="rain-btn" title="细雨 / R"><span class="glyph" style="--swatch:#93b8c4;border-radius:50% 50% 50% 2px;transform:rotate(45deg)"></span><span class="txt">雨</span></button>
+    </div>
+    <div class="dock-sep"></div>
+    <div class="dock-group">
+      <button class="util-btn active" id="auto-btn" title="自动运镜 / 空格"><span class="glyph">AUTO</span><span class="txt">漫游</span></button>
+      <button class="util-btn" id="sound-btn" title="环境音 / M"><span class="glyph">SND</span><span class="txt">声音</span></button>
+      <button class="util-btn" id="photo-btn" title="摄影模式 / P"><span class="glyph">◉</span><span class="txt">摄影</span></button>
+    </div>
+  </div>
+  <div class="dock-hint" id="dock-hint">拖动旋转 · 滚轮缩放 · 右键平移 · H 隐藏界面</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="photo-bars top"></div>
+<div class="photo-bars bottom"></div>
+<div class="photo-ui" aria-hidden="true">
+  <span class="photo-corner tl"></span><span class="photo-corner tr"></span>
+  <span class="photo-corner bl"></span><span class="photo-corner br"></span>
+  <div class="photo-meta"><b>海ノ終点駅 · 潮風号</b>35°41′N &nbsp; 139°52′E &nbsp; · &nbsp; <span id="photo-env">AFTERNOON</span> &nbsp; · &nbsp; 35mm &nbsp; f/2.8</div>
+  <div class="photo-exit">P &nbsp;退出摄影模式</div>
+</div>
+
+<div id="intro">
+  <div class="intro-inner">
+    <div class="intro-rule"></div>
+    <div class="intro-eyebrow">A dreamlike coastal journey</div>
+    <h2>海之终站</h2>
+    <div class="intro-jp">海と空のあわいに、列車がゆく。</div>
+    <div class="intro-en">THE OCEAN TERMINUS</div>
+    <div class="intro-load"><span class="load-line"></span><span id="loading-text">潮風を読み込んでいます</span></div>
+  </div>
+</div>
+
+<div id="unsupported">
+  <div>
+    <h2>海が、まだ開かない。</h2>
+    <p>当前浏览器无法启用 WebGL。<br>请使用支持 WebGL 2 的现代浏览器打开此文件。</p>
+  </div>
+</div>
+
+<script>/*__THREE__*/</script>
+<script>/*__SCENE__*/</script>
+</body>
+</html>
